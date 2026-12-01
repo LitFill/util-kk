@@ -6,7 +6,9 @@
 // - Infix operators for string templating, which substitute `%`-prefixed
 //   placeholders with replacement values.
 // - Helpers for working with `std/text/parse`, including a `show`
-//   implementation for parse results and lexeme-style combinators.
+//   implementation for parse results, lexeme-style combinators, and
+//   `parse-bounded`, an alternative to the standard `parse` handler with
+//   bounded backtracking and farthest-error reporting.
 // - Helpers for `maybe` and `list` values, such as `maybe/flatmap`,
 //   `maybe/zipwith`, and `list/map-maybe`.
 // - Control-flow helpers, such as `and-then` and `forever`.
@@ -220,11 +222,72 @@ pub fun default/(%^)(str: string, repls: list<a>, ?a/show: a -> e string): e str
     .foldl(str) fn(z, (ix, x))
         z.replace-all(ix, x.show)
 
+// Returns the 1-based line and column of the position a parse result stopped
+// at.
+//
+// The position is derived from the unconsumed input: the text before `rest`
+// is the part of the input that was consumed.
+fun parse-error/at(p: parse-error<a>) : e (int, int)
+    val rest = match p
+        ParseOk(_, r)    -> r
+        ParseError(_, r) -> r
+    val pre  = rest.before
+    val text = pre.string
+    val line = pred/count(text, fn(c) c == '\n') + 1
+    val col  = match text.find-last("\n")
+        Just(nl) -> nl.after.count + 1
+        Nothing  -> pre.count + 1
+    (line, col)
+
+// Returns the source line that a parse result points at.
+fun parse-error/line(p: parse-error<a>) : e string
+    val rest = match p
+        ParseOk(_, r)    -> r
+        ParseError(_, r) -> r
+    val pre  = rest.before.string
+    val tail = match pre.find-last("\n")
+        Just(nl) -> nl.after.string ++ rest.string
+        Nothing  -> pre ++ rest.string
+    splitn/split(tail, "\n", 2).head.default(tail)
+
+// Describes the input a parse result stopped at.
+//
+// Returns `unexpected 'c'` for the offending character, or
+// `unexpected end of input` when the input is exhausted.
+fun parse-error/unexpected(rest: sslice) : e string
+    match rest.next
+        Just((c, _)) -> "unexpected " ++ c.show
+        Nothing      -> "unexpected end of input"
+
+// The message of a parse error, never empty.
+//
+// Leaves that fail without a message of their own pass `""` (the whitespace
+// and character-set combinators of `std/text/parse` do), and are described by
+// the input they stopped at instead.
+fun parse-error/message(p: parse-error<a>) : e string
+    match p
+        ParseError("", rest) -> parse-error/unexpected(rest)
+        ParseError(msg, _)   -> msg
+        ParseOk(_, _)        -> ""
+
+// The message of a parse error, prefixed with what was expected.
+//
+// Messages that already read as a sentence (`expecting end-of-input`, `no
+// further alternatives`) are left alone; only terms (`"let"`, `digit`) get
+// the prefix.
+fun parse-error/describe(p: parse-error<a>) : e string
+    match p
+        ParseError("", rest) -> parse-error/unexpected(rest)
+        ParseError(msg, _)   -> if msg.contains(" ") then msg else "expected " ++ msg
+        ParseOk(_, _)        -> ""
+
 // Renders a `parse-error<a>` as a human-readable string.
 //
-// Successful results are rendered as `ParseOk(value, rest=...)` and failures
-// as `ParseError(message, rest=...)`, where `rest` is the unconsumed input.
-// The `show` implementation for the payload type `a` is resolved implicitly.
+// Successful results are rendered as `ParseOk(value, at line:col, rest=...)`
+// and failures as `ParseError(message, at line:col, rest=...)`, where
+// `line:col` is the 1-based position of the unconsumed input and `rest` is
+// that input itself. The `show` implementation for the payload type `a` is
+// resolved implicitly.
 //
 // - `p`: the parse result to render.
 //
@@ -233,14 +296,47 @@ pub fun default/(%^)(str: string, repls: list<a>, ?a/show: a -> e string): e str
 // ```koka
 // fun example()
 //   val result = parse(input.slice, token("let"))
-//   println(result.show)  // ParseOk("let", rest=...)
+//   println(result.show)  // ParseOk("let", at 1:1, rest=...)
 // ```
 pub fun parse-error/show(p: parse-error<a>, ?a/show: a -> e string) : e string
+    val (line, col) = parse-error/at(p)
     match p
         ParseOk(x, rest) ->
-            "ParseOk(%1, rest=%2)"%^[x.show, rest.show]
-        ParseError(msg, rest) ->
-            "ParseError(%1, rest=%2)"%^[msg.show, rest.show]
+            "ParseOk(%1, at %2:%3, rest=%4)"%^[x.show, line.show, col.show, rest.show]
+        ParseError(_, rest) ->
+            "ParseError(%1, at %2:%3, rest=%4)"%^[
+                parse-error/message(p), line.show, col.show, rest.show]
+
+// Renders a `parse-error<a>` as a multi-line report.
+//
+// The report shows the position, the source line, a caret under the offending
+// character, and what was expected:
+//
+// ```koka
+// fun example()
+//   val result = "let x = 42".slice.parse-bounded {
+//     token("let")
+//     token("=")
+//   }
+//   println(result.report)
+//   // 1:5
+//   //   let x = 42
+//   //       ^
+//   // expected "="
+// ```
+//
+// Successful results are rendered like `parse-error/show`.
+pub fun parse-error/report(p: parse-error<a>, ?a/show: a -> e string) : e string
+    val (line, col) = parse-error/at(p)
+    match p
+        ParseOk(_, _) -> parse-error/show(p)
+        ParseError(_, _) ->
+            val src = parse-error/line(p)
+            val pad = " ".repeat(col - 1)
+            line.show ++ ":" ++ col.show
+                ++ "\n  " ++ src
+                ++ "\n  " ++ pad ++ "^"
+                ++ "\n" ++ parse-error/describe(p)
 
 // Turns a parser into a lexeme parser by discarding trailing whitespace.
 //
@@ -259,7 +355,7 @@ pub fun parse-error/show(p: parse-error<a>, ?a/show: a -> e string) : e string
 //     with lex
 //     pint()
 //   } .println
-//   // ^ ParseOk(64, rest="")
+//   // ^ ParseOk(67, at 1:1, rest="")
 // ```
 pub fun lex(p: parser<e, a>): <parse|e> a
     val x = p()
@@ -286,7 +382,82 @@ pub fun lex(p: parser<e, a>): <parse|e> a
 // ```
 pub fun token(s: string) : parse string
     with lex
-    pstring(s)
+    satisfy-fail(s.show) fn(slice)
+        val n = s.count
+        if slice.take(n).string == s then Just((s, slice.drop(n))) else Nothing
+
+// Runs `p` on `input0` with bounded backtracking and farthest-error
+// reporting.
+//
+// This is an alternative to the `parse` handler of `std/text/parse`. It
+// handles the same `parse` effect, so every combinator of that module
+// (`many`, `sep-by`, `token`, ...) works with it unchanged.
+//
+// It differs from the standard handler in the two places marked `todo` there:
+//
+// - `pick` is bounded by `max-lookahead`. When the `True` branch fails after
+//   consuming more than `max-lookahead` characters, the `False` branch is not
+//   tried and the error of the `True` branch is returned. Backtracking then
+//   never re-scans more than `max-lookahead` characters per `pick`, at the
+//   cost of rejecting inputs that need deeper lookahead. Raise the limit for
+//   such grammars; `0` backtracks only when the `True` branch consumed
+//   nothing.
+// - When both branches of a `pick` fail, the error that consumed the most
+//   input is returned instead of the first one, so the reported `rest` is the
+//   position the parser got closest to.
+//
+// - `input0`: the input to parse.
+// - `p`: the parser to run.
+// - `max-lookahead`: how many characters a failing branch may consume before
+//   backtracking is abandoned.
+//
+// Returns `ParseOk` with the result and the unconsumed input, or the farthest
+// `ParseError`.
+//
+// ```koka
+// fun example()
+//   "let x".slice.parse-bounded {
+//     token("let")
+//     token("=")
+//   }.println
+//   // ^ ParseError("=", rest="x")
+// ```
+pub fun parse-bounded(input0 : sslice, p : () -> <parse|e> a, max-lookahead : int = 32) : e parse-error<a>
+  var input := input0
+  handle p
+    return(x)
+      ParseOk(x, input)
+
+    fun current-input()
+      input
+
+    fun satisfy(pred)
+      val inp = input
+      match pred(inp)
+        Just((x, cap)) -> { input := cap; Just(x) }
+        Nothing        -> Nothing
+
+    final ctl fail(msg)
+      ParseError(msg, input)
+
+    ctl pick()
+      val save = input
+      match resume(True)
+        ParseOk(x1, rest1) -> ParseOk(x1, rest1)
+        err1 ->
+          input := save
+          match err1
+            ParseError(_, rest1) | save.count - rest1.count > max-lookahead -> err1
+            _ ->
+              match resume(False)
+                ParseOk(x2, rest2) -> ParseOk(x2, rest2)
+                err2 -> pick/farthest(err1, err2)
+
+// Returns the error that consumed the most input, or `err1` if they tie.
+fun pick/farthest(err1 : parse-error<a>, err2 : parse-error<a>) : parse-error<a>
+  match (err1, err2)
+    (ParseError(_, rest1), ParseError(_, rest2)) | rest2.count < rest1.count -> err2
+    _ -> err1
 
 // Run the parser on the input, converting `ParseError<a>` into an `either<string, a>`
 pub fun parser/run(input: string, parser: parser<e, a>): e either<string, a>
