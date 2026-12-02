@@ -9,6 +9,7 @@
 module example
 
 import std/text/parse
+import std/time/timer
 
 import src/util
 
@@ -43,3 +44,27 @@ fun main()
   // Parsing: one valid input and one invalid input.
   report("let answer = 42")  // ParseOk((answer, 42), rest=...)
   report("val answer = 42")  // ParseError(..., rest=...)
+
+effect amb
+  ctl amb(xs : list<a>) : a
+  ctl fail() : b
+
+fun solutions(action : () -> <amb|e> a) : e list<a>
+  with handler
+    return(x) [x]
+    ctl fail() []
+    ctl amb(xs) xs.flatmap(fn(x) resume(x))
+  action()
+
+fun pythag(n : int) : amb (int, int, int)
+  val a = amb(list(1, n))
+  val b = amb(list(a, n))
+  val c = amb(list(b, n))
+  if a*a + b*b != c*c then fail()
+  (a, b, c)
+
+fun grid(n : int)
+  val r = amb(list(1, n))
+  val c = amb(list(1, n))
+  print(r*100+c); print(" ")
+  (r, c)

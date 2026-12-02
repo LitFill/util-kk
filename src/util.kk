@@ -227,37 +227,28 @@ pub fun default/(%^)(str: string, repls: list<a>, ?a/show: a -> e string): e str
 //
 // The position is derived from the unconsumed input: the text before `rest`
 // is the part of the input that was consumed.
-fun parse-error/at(p: parse-error<a>) : e (int, int)
-    val rest = match p
-        ParseOk(_, r)    -> r
-        ParseError(_, r) -> r
-    val pre  = rest.before
+fun parse-error/location(p: parse-error<a>) : e (int, int)
+    val pre  = p.rest.before
     val text = pre.string
-    val line = pred/count(text, fn(c) c == '\n') + 1
-    val col  = match text.find-last("\n")
-        Just(nl) -> nl.after.count + 1
-        Nothing  -> pre.count + 1
+    val line = text.count(_ == '\n') + 1
+    val col  = text.find-last("\n").maybe(pre.count + 1, _.after.count + 1)
     (line, col)
 
 // Returns the source line that a parse result points at.
 fun parse-error/line(p: parse-error<a>) : e string
-    val rest = match p
-        ParseOk(_, r)    -> r
-        ParseError(_, r) -> r
+    val rest = p.rest
     val pre  = rest.before.string
-    val tail = match pre.find-last("\n")
-        Just(nl) -> nl.after.string ++ rest.string
-        Nothing  -> pre ++ rest.string
-    splitn/split(tail, "\n", 2).head.default(tail)
+    val tail = pre.find-last("\n")
+        .maybe(pre ++ rest.string, _.after.string ++ rest.string)
+    tail.split("\n", 2).head(tail)
 
 // Describes the input a parse result stopped at.
 //
 // Returns `unexpected 'c'` for the offending character, or
 // `unexpected end of input` when the input is exhausted.
 fun parse-error/unexpected(rest: sslice) : e string
-    match rest.next
-        Just((c, _)) -> "unexpected " ++ c.show
-        Nothing      -> "unexpected end of input"
+    rest.next.maybe("unexpected end of input") fn((c, _))
+        "unexpected " ++ c.show
 
 // The message of a parse error, never empty.
 //
@@ -266,7 +257,7 @@ fun parse-error/unexpected(rest: sslice) : e string
 // the input they stopped at instead.
 fun parse-error/message(p: parse-error<a>) : e string
     match p
-        ParseError("", rest) -> parse-error/unexpected(rest)
+        ParseError("", rest) -> rest.unexpected
         ParseError(msg, _)   -> msg
         ParseOk(_, _)        -> ""
 
@@ -277,7 +268,7 @@ fun parse-error/message(p: parse-error<a>) : e string
 // the prefix.
 fun parse-error/describe(p: parse-error<a>) : e string
     match p
-        ParseError("", rest) -> parse-error/unexpected(rest)
+        ParseError("", rest) -> rest.unexpected
         ParseError(msg, _)   -> if msg.contains(" ") then msg else "expected " ++ msg
         ParseOk(_, _)        -> ""
 
@@ -299,13 +290,14 @@ fun parse-error/describe(p: parse-error<a>) : e string
 //   println(result.show)  // ParseOk("let", at 1:1, rest=...)
 // ```
 pub fun parse-error/show(p: parse-error<a>, ?a/show: a -> e string) : e string
-    val (line, col) = parse-error/at(p)
+    val (line, col) = p.location
     match p
         ParseOk(x, rest) ->
             "ParseOk(%1, at %2:%3, rest=%4)"%^[x.show, line.show, col.show, rest.show]
         ParseError(_, rest) ->
             "ParseError(%1, at %2:%3, rest=%4)"%^[
-                parse-error/message(p), line.show, col.show, rest.show]
+                p.message, line.show, col.show, rest.show
+            ]
 
 // Renders a `parse-error<a>` as a multi-line report.
 //
@@ -319,7 +311,7 @@ pub fun parse-error/show(p: parse-error<a>, ?a/show: a -> e string) : e string
 //     token("=")
 //   }
 //   println(result.report)
-//   // 1:5
+//   at 1:5
 //   //   let x = 42
 //   //       ^
 //   // expected "="
@@ -327,16 +319,16 @@ pub fun parse-error/show(p: parse-error<a>, ?a/show: a -> e string) : e string
 //
 // Successful results are rendered like `parse-error/show`.
 pub fun parse-error/report(p: parse-error<a>, ?a/show: a -> e string) : e string
-    val (line, col) = parse-error/at(p)
     match p
-        ParseOk(_, _) -> parse-error/show(p)
-        ParseError(_, _) ->
-            val src = parse-error/line(p)
+        ParseOk -> p.show
+        ParseError ->
+            val (line, col) = p.location
+            val src = p.parse-error/line
             val pad = " ".repeat(col - 1)
-            line.show ++ ":" ++ col.show
-                ++ "\n  " ++ src
-                ++ "\n  " ++ pad ++ "^"
-                ++ "\n" ++ parse-error/describe(p)
+            "at " ++ line.show ++ ":" ++ col.show
+                 ++ "\n  " ++ src
+                 ++ "\n  " ++ pad ++ "^"
+                 ++ "\n"   ++ p.describe
 
 // Turns a parser into a lexeme parser by discarding trailing whitespace.
 //
@@ -456,7 +448,8 @@ pub fun parse-bounded(input0 : sslice, p : () -> <parse|e> a, max-lookahead : in
 // Returns the error that consumed the most input, or `err1` if they tie.
 fun pick/farthest(err1 : parse-error<a>, err2 : parse-error<a>) : parse-error<a>
   match (err1, err2)
-    (ParseError(_, rest1), ParseError(_, rest2)) | rest2.count < rest1.count -> err2
+    (ParseError(_, rest1), ParseError(_, rest2))
+        | rest2.count < rest1.count -> err2
     _ -> err1
 
 // Run the parser on the input, converting `ParseError<a>` into an `either<string, a>`
