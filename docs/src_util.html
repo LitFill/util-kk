@@ -162,7 +162,7 @@ character, and what was expected:
     token("=")
   }
   println(result.report)
-  // 1:5
+  row 1:5
   //   let x = 42
   //       ^
   // expected "="
@@ -172,8 +172,8 @@ character, and what was expected:
     <a class="pp" href="#token">token<span class="pc"><span class="mo">src<span class="fslash">/</span>util<span class="fslash last">/</span></span>token: <span class="tp sp">(</span><span class="tp tpp">s</span> <span class="tp kw op">:</span> <span class="tp">string</span><span class="tp sp">)</span> <span class="tp kw op">-></span> <span class="tp">parse</span> <span class="tp">string</span></span></a>(<span class="st">"="</span>)
   }
   println(result<span class="kw op">.</span>report)
-  <span class="comment">// 1:5
-</span>  <span class="comment">//   let x = 42
+  row <span class="number">1</span><span class="tp kw op">:</span><span class="number">5</span>
+  <span class="comment">//   let x = 42
 </span>  <span class="comment">//       ^
 </span>  <span class="comment">// expected "="
 </span></span></pre>

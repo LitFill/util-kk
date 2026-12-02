@@ -311,7 +311,7 @@ pub fun parse-error/show(p: parse-error<a>, ?a/show: a -> e string) : e string
 //     token("=")
 //   }
 //   println(result.report)
-//   at 1:5
+//   row 1:5
 //   //   let x = 42
 //   //       ^
 //   // expected "="
