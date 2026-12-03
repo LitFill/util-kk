@@ -14,7 +14,7 @@
       inherit (nixpkgs.lib) genAttrs;
       inherit (builtins) concatStringsSep elem match;
 
-      version = "0.4.1";
+      version = "0.5.0";
       systems = [
         "x86_64-linux"
         "aarch64-linux"
@@ -52,6 +52,7 @@
         "utils/state.kk"
         "utils/reader.kk"
         "utils/exit.kk"
+        "utils/exit-int.kk"
       ];
 
       # The same modules as paths from the repository root, which is what the
@@ -339,9 +340,41 @@
                   }
                   println((r, s))
                   println(het/(==)(Just(1), Just(1)))
+                  exiting {
+                    forever {
+                      println("loop")
+                      exit()
+                    }
+                  }
+                  println("after exit")
+                EOF
+
+                # The two exit modules are alternatives and must never be
+                # imported together, so each gets its own program.
+                cat > exit-int.kk <<'EOF'
+                import utils/exit-int
+
+                fun main()
+                  exits {
+                    println("before")
+                    exit(3)
+                    println("after")
+                  }
                 EOF
 
                 koka --include=$util/share/koka/${pkgs.koka.version} -e main.kk
+
+                koka --include=$util/share/koka/${pkgs.koka.version} \
+                  -o exit-int --builddir="$TMPDIR/build" exit-int.kk
+
+                set +e
+                ./exit-int
+                code=$?
+                set -e
+                test "$code" -eq 3 || {
+                  echo "exit-int returned $code, expected 3" >&2
+                  exit 1
+                }
                 touch $out
               '';
         }

@@ -14,7 +14,10 @@
 </head>
 
 <body class="koka doc body madoko">
-<pre class="koka source"><span class="kw">module</span> <a class="pp" href="src_utils_exit.html#_null_"><span class="mo">exit</span><span class="pc"><span class="mo">src<span class="fslash">/</span>utils<span class="fslash">/</span>exit</span></span></a>
+<pre class="koka source"><span class="comment">// Pick exactly one of the two exit modules; they are alternatives, not
+// layers. Importing both makes exit ambiguous in an open effect row
+// ("Type exit is ambiguous").
+</span><span class="kw">module</span> <a class="pp" href="src_utils_exit.html#_null_"><span class="mo">exit</span><span class="pc"><span class="mo">src<span class="fslash">/</span>utils<span class="fslash">/</span>exit</span></span></a>
 
 <a class="pp" href="#type_space_exit"><span class="tp"><span class="kw">pub</span></span><span class="pc"><span class="mo">src<span class="fslash">/</span>utils<span class="fslash">/</span>exit<span class="fslash last">/</span></span>exit: <span class="tp sp">(</span><span class="co">E</span>, <span class="co">V</span>) <span class="kw op">-></span> <span class="co">V</span></span></a> <span class="tp kw">effect</span> <a class="pp" href="src_utils_exit.html#type_space_exit"><span class="tp">exit</span><span class="pc"><span class="mo">src<span class="fslash">/</span>utils<span class="fslash">/</span>exit<span class="fslash last">/</span></span>exit: <span class="tp sp">(</span><span class="co">E</span>, <span class="co">V</span>) <span class="kw op">-></span> <span class="co">V</span></span></a>
     <span class="kw">final</span> <span class="kw">ctl</span> <span class="decl-fun" id="exit">exit</span>()<span class="tp kw op">:</span> <a class="pp"><span class="tp tv">a</span><span class="pc">a: <span class="co">V</span></span></a>

@@ -48,7 +48,7 @@ flake that runs it.
 
 ## Verification
 
-- `scripts/build-docs.sh` builds 13 files for all five modules.
+- `scripts/build-docs.sh` builds 15 files for all six modules.
 - Two runs are byte-identical.
 - `--check` passes on a fresh build and fails on a tampered one.
 - `nix run .#docs` regenerates `docs/` and exits 0.

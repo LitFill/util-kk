@@ -6,7 +6,7 @@ and in downstream Nix flakes.
 
 ## Modules
 
-The library has five modules.
+The library has six modules.
 
 | Module | Import | Contents |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ The library has five modules.
 | `state` | `import utils/state` | The `state` effect and the functions that use it. |
 | `reader` | `import utils/reader` | The `reader` effect and the functions that use it. |
 | `exit` | `import utils/exit` | The `exit` effect and the `exiting` function. |
+| `exit-int` | `import utils/exit-int` | The `exit` effect with an `int` code, and the `exits` function. |
 | `het-cmp` | `import utils/het-cmp` | Comparison functions for values of different types. |
 
 The modules are independent. Import only the modules that you need.
@@ -214,20 +215,45 @@ returns the part.
 
 ### Exit
 
-The `exit` module gives the `exit` effect. `exiting(action)` runs `action` with
-an `exit` handler.
+The library has two exit modules. They are alternatives: import exactly one.
+Importing both makes `exit` ambiguous in an open effect row (`Type exit is
+ambiguous`) and `exits` ambiguous at the call site (`identifier exits cannot
+be resolved`).
+
+`utils/exit` gives the `exit` effect with no code. `exiting(action)` runs
+`action` with an `exit` handler. `exit()` stops `action` at once, and
+`exiting` returns unit. Use it to leave a `forever` loop: `return` only
+returns from the action, so the loop would run again.
 
 ```koka
 fun example()
   exiting {
-    println("before")
-    exit()  // The next line does not run.
-    println("after")
+    forever {
+      println("tick")
+      exit()  // The next line does not run.
+    }
   }
-  // Output: before
+  println("after")  // Prints after one tick.
 ```
 
-`exit()` stops `action` at once. The `exiting` call returns unit.
+`utils/exit-int` gives the `exit` effect with an `int` code, like C's
+`return 1` in `main`. `exits(action)` runs `action` with an `exit` handler.
+`exit(n)` ends the process with code `n` at once: the handler calls the C
+`exit`, so nothing after the call runs and no cleanup happens. `exits` is not
+a scope.
+
+```koka
+fun main()
+  exits {
+    println("before")
+    exit(3)  // The process ends with code 3.
+    println("after")
+  }
+```
+
+`utils/exit-int` uses an `extern`: the C backend calls `exit`, and the
+JavaScript backend exits under Node and throws where there is no `process`.
+`utils/exit` has no such dependency.
 
 ### Heterogeneous comparison
 
@@ -296,6 +322,7 @@ fun example()
 | `src/utils/state.kk` | The `state` module. |
 | `src/utils/reader.kk` | The `reader` module. |
 | `src/utils/exit.kk` | The `exit` module. |
+| `src/utils/exit-int.kk` | The `exit-int` module. |
 | `src/utils/het-cmp.kk` | The `het-cmp` module. |
 | `example.kk` | A program that shows the string and parser functions. |
 | `bench.kk` | Benchmarks for the string templating functions. |
