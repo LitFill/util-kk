@@ -14,7 +14,7 @@
       inherit (nixpkgs.lib) genAttrs;
       inherit (builtins) concatStringsSep elem match;
 
-      version = "0.5.0";
+      version = "0.6.0";
       systems = [
         "x86_64-linux"
         "aarch64-linux"
@@ -53,6 +53,9 @@
         "utils/reader.kk"
         "utils/exit.kk"
         "utils/exit-int.kk"
+        "utils/named-state.kk"
+        "utils/named-reader.kk"
+        "utils/parse.kk"
       ];
 
       # The same modules as paths from the repository root, which is what the
@@ -181,7 +184,7 @@
               # KOKA_FLAGS carries the dependency `--include` flags so the
               # docs can be built for modules that import other libraries.
               KOKA=${pkgs.koka}/bin/koka \
-              KOKA_FLAGS="${kokaLibArgs pkgs}" \
+              KOKA_FLAGS="--include=src ${kokaLibArgs pkgs}" \
                 bash scripts/build-docs.sh docs ${concatStringsSep " " docModules}
 
               runHook postBuild
@@ -234,7 +237,7 @@
                   mkdir -p docs
 
                   KOKA=${pkgs.koka}/bin/koka \
-                  KOKA_FLAGS="${kokaLibArgs pkgs}" \
+                  KOKA_FLAGS="--include=src ${kokaLibArgs pkgs}" \
                     bash scripts/build-docs.sh docs ${concatStringsSep " " docModules}
                 '';
               }
@@ -308,6 +311,7 @@
                 export HOME="$TMPDIR"
                 cd "$src"
                 KOKA=${pkgs.koka}/bin/koka \
+                KOKA_FLAGS="--include=src" \
                 KOKA_BUILD_DIR="$TMPDIR/koka-docs" \
                   bash scripts/build-docs.sh --check docs ${concatStringsSep " " docModules}
                 touch $out
@@ -331,6 +335,9 @@
                 import utils/reader
                 import utils/exit
                 import utils/het-cmp
+                import utils/named-state
+                import utils/named-reader
+                import utils/parse
 
                 fun main()
                   println("%1-%2"%^["a", "b"])

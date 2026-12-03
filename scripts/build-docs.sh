@@ -82,19 +82,24 @@ for m in "${MODULES[@]}"; do
   [ -f "$m" ] || die "no such module: $m"
 done
 
-# Koka names the generated files after the source path with `/` turned into
-# `_` and `-` into `_dash_`: src/utils/het-cmp.kk -> src_utils_het_dash_cmp.
+# Koka names the generated files after the module path with `/` turned into
+# `_` and `-` into `_dash_`, dropping a leading `src/`: src/utils/het-cmp.kk
+# -> utils_het_dash_cmp. The src/ prefix is dropped because the docs build
+# passes --include=src, so koka resolves modules relative to src.
 slug_of() {
   local p="${1%.kk}"
+  p="${p#src/}"
   p="${p//\//_}"
   printf '%s' "${p//-/_dash_}"
 }
 
 # The links inside the generated pages use the module path with `/` turned
-# into `_` and the `-` kept: src/utils/het-cmp.kk -> src_utils_het-cmp. The
-# output files take the link name so those links resolve.
+# into `_` and the `-` kept, dropping a leading `src/`: src/utils/het-cmp.kk
+# -> utils_het-cmp. The output files take the link name so those links
+# resolve.
 link_of() {
   local p="${1%.kk}"
+  p="${p#src/}"
   printf '%s' "${p//\//_}"
 }
 
@@ -277,6 +282,7 @@ generate() {
   "$KOKA" -l --html \
     --htmlbases="std=$KOKA_DOC_BASE" \
     --builddir="$BUILD_DIR" \
+    ${KOKA_FLAGS:-} \
     "${MODULES[@]}" >/dev/null
 
   gen_dir="$(find_generated_dir)"

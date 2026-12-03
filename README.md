@@ -6,7 +6,7 @@ and in downstream Nix flakes.
 
 ## Modules
 
-The library has six modules.
+The library has nine modules.
 
 | Module | Import | Contents |
 | --- | --- | --- |
@@ -16,6 +16,9 @@ The library has six modules.
 | `exit` | `import utils/exit` | The `exit` effect and the `exiting` function. |
 | `exit-int` | `import utils/exit-int` | The `exit` effect with an `int` code, and the `exits` function. |
 | `het-cmp` | `import utils/het-cmp` | Comparison functions for values of different types. |
+| `named-state` | `import utils/named-state` | The named `state` effect: several independent cells of the same type in one scope. |
+| `named-reader` | `import utils/named-reader` | The named `reader` effect: several independent environments of the same type in one scope. |
+| `parse` | `import utils/parse` | Parser helpers for `std/text/parse`: lexeme combinators, bounded backtracking, and error rendering. |
 
 The modules are independent. Import only the modules that you need.
 
@@ -112,7 +115,7 @@ fun example()
 
 ### Parser helpers
 
-`util` has helpers for `std/text/parse`.
+`utils/parse` has helpers for `std/text/parse`.
 
 - `token(s)` parses the string `s` and consumes the whitespace after it. Use it
   for keywords and punctuation.
@@ -130,7 +133,7 @@ Example:
 
 ```koka
 import std/text/parse
-import util
+import utils/parse
 
 fun binding() : parse (string, int)
   token("let")
@@ -294,6 +297,51 @@ case:
 fun example()
   println(int/(>)(2, 1))  // True
 ```
+
+### Named state
+
+`utils/named-state` is the named counterpart of `utils/state`. A handler is a
+first-class value, so two cells of the same type can live in one scope and be
+passed to a function that takes both:
+
+```koka
+import utils/named-state
+
+fun both(xs : ev<state<s, list<int>>>, n : ev<state<s, int>>) : bool
+  xs.get.length == n.get
+
+fun example()
+  with xs <- named-state/run([], ...)
+  with n  <- named-state/run(0,  ...)
+  both(xs, n)
+```
+
+`run(initial, action)` returns the result and the final value. `handle-state`
+returns only the result, `exec` only the final value. The operations
+`get`, `set`, `modify`, `gets`, `swap`, `update`, `local`, `modified`,
+`zoom`, `fresh`, `when`, and `while` all take the handler as their first
+argument.
+
+### Named reader
+
+`utils/named-reader` is the named counterpart of `utils/reader`. Two
+environments of the same type can be read in one scope:
+
+```koka
+import utils/named-reader
+
+fun both(r1 : ev<reader<s, string>>, r2 : ev<reader<s, string>>) : string
+  r1.ask ++ " " ++ r2.ask
+
+fun example()
+  with r1 <- named-reader/run("hello")
+  with r2 <- named-reader/run("world")
+  both(r1, r2)
+```
+
+`run(env, action)` runs `action` with the environment. `run-by(mk, action)`
+builds the environment with `mk` on each `ask`. `asks(r, f)` takes the
+handler explicitly.
 
 ### Other helpers in `util`
 

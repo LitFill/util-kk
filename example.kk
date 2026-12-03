@@ -12,6 +12,7 @@ import std/text/parse
 import std/time/timer
 
 import src/util
+import src/utils/parse
 
 // Parses a binding such as `let answer = 42`.
 //
@@ -68,3 +69,21 @@ fun grid(n : int)
   val c = amb(list(1, n))
   print(r*100+c); print(" ")
   (r, c)
+
+type void
+
+alias not<a> = a -> void
+
+fun puzzle1(x : a): not<not<a>>
+  fn(na) na(x)
+
+fun puzzle2(nna: not<not<a>>): exn a
+  throw("unimplemenable")
+
+fun puzzle3(nnna: not<not<not<a>>>): not<a>
+  fn(x) nnna fn(na) na(x)
+
+fun puzzle(f: either<a, b> -> e c): (a -> e c, b -> e c)
+  fun left(l)  l.Left.f
+  fun right(r) r.Right.f
+  (left, right)
