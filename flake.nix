@@ -14,7 +14,7 @@
       inherit (nixpkgs.lib) genAttrs;
       inherit (builtins) concatStringsSep elem match;
 
-      version = "0.6.2";
+      version = "0.6.3";
       systems = [
         "x86_64-linux"
         "aarch64-linux"
@@ -154,6 +154,9 @@
                 runHook postInstall
               '';
 
+            # Cheap to build and not worth a remote builder round-trip.
+            preferLocalBuild = true;
+
             meta = {
               description = "LitFill's utilities for Koka";
               license = licenses.mit;
@@ -289,7 +292,6 @@
         in
         {
           build = self.packages.${system}.default;
-          docs = self.packages.${system}.docs;
 
           # Regenerate the docs in a temporary directory and compare them with
           # the committed docs, so the reference cannot silently go stale.
@@ -324,6 +326,7 @@
               {
                 nativeBuildInputs = [ pkgs.koka ];
                 util = self.packages.${system}.default;
+                preferLocalBuild = true;
               }
               ''
                 set -e
@@ -347,9 +350,9 @@
                   }
                   println((r, s))
                   println(het/(==)(Just(1), Just(1)))
+                  var i := 0
                   exiting {
                     forever {
-                      var i := 0
                       println("loop: %1"%^[i])
                       i := i + 1
                       if int/(>)(i, 10) then exit()
