@@ -136,7 +136,7 @@
             buildPhase = ''
               runHook preBuild
                 export HOME="$TMPDIR"
-                koka -l ${kokaLibArgs pkgs} --output=util --builddir="$PWD/.koka-build" ${
+                koka -l --include=src ${kokaLibArgs pkgs} --output=util --builddir="$PWD/.koka-build" ${
                   modules |> map (m: "src/${m}") |> concatStringsSep " "
                 }
               runHook postBuild
