@@ -14,7 +14,7 @@
       inherit (nixpkgs.lib) genAttrs;
       inherit (builtins) concatStringsSep elem match;
 
-      version = "0.6.1";
+      version = "0.6.2";
       systems = [
         "x86_64-linux"
         "aarch64-linux"
@@ -352,7 +352,7 @@
                       var i := 0
                       println("loop: %1"%^[i])
                       i := i + 1
-                      if i > 10 then exit()
+                      if int/(>)(i, 10) then exit()
                     }
                   }
                   println("after exit")

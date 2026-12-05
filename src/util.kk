@@ -301,6 +301,12 @@ pub fun list/map-maybe(xs: list<a>, f: a -> e maybe<b>): e list<b>
 pub fun list/map-maybe'(xs : list<a>, f : a -> e maybe<b>) : e list<b>
     xs.foldr(Nil) fn(x, z) f(x).maybe(z) fn(b) Cons(b, z)
 
+// Return the product of a list of integers.
+//
+// The product of the empty list is 1.
+pub fun list/product(xs : list<int>) : int
+    xs.foldl(1, fn(x, y) { x * y })
+
 // Do the action `a` and discard the result, then do `b` returning the result.
 //
 // ```koka
