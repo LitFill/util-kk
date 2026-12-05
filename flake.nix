@@ -14,7 +14,7 @@
       inherit (nixpkgs.lib) genAttrs;
       inherit (builtins) concatStringsSep elem match;
 
-      version = "0.6.0";
+      version = "0.6.1";
       systems = [
         "x86_64-linux"
         "aarch64-linux"
@@ -349,8 +349,10 @@
                   println(het/(==)(Just(1), Just(1)))
                   exiting {
                     forever {
-                      println("loop")
-                      exit()
+                      var i := 0
+                      println("loop: %1"%^[i])
+                      i := i + 1
+                      if i > 10 then exit()
                     }
                   }
                   println("after exit")
@@ -363,8 +365,9 @@
 
                 fun main()
                   exits {
+                    val error = True
                     println("before")
-                    exit(3)
+                    if error then exit(3)
                     println("after")
                   }
                 EOF

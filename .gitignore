@@ -1,5 +1,6 @@
 # Koka build output
 .koka/
+.koka-build/
 
 # Written by the dev shell on every `nix develop`
 koka.json

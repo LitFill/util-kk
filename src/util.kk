@@ -315,6 +315,10 @@ pub fun and-then(a: () -> e a, b: () -> e b): (() -> e b)
     a()
     b()
 
+// Flip the arguments of a two-argument function.
+pub fun flip(f: (a, b) -> e c): ((b, a) -> e c)
+    fn(b, a) f(a, b)
+
 // Perform `action` repeatedly forever. Causes the divergence effect.
 //
 // ```koka
