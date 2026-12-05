@@ -344,20 +344,18 @@
 
                 fun main()
                   println("%1-%2"%^["a", "b"])
-                  val (r, s) = state/run(0) {
+                  val (r, s) =
+                    with state/run(0)
                     modify(_ + 1)
                     get()
-                  }
                   println((r, s))
                   println(het/(==)(Just(1), Just(1)))
-                  var i := 0
-                  exiting {
-                    forever {
-                      println("loop: %1"%^[i])
-                      i := i + 1
-                      if int/(>)(i, 10) then exit()
-                    }
-                  }
+                  var i : int := 0
+                  exiting
+                    with forever
+                    println("loop: %1"%^[i])
+                    i := i + 1
+                    if int/(>)(i, 10) then exit()
                   println("after exit")
                 EOF
 
@@ -367,12 +365,11 @@
                 import utils/exit-int
 
                 fun main()
-                  exits {
-                    val error = True
-                    println("before")
-                    if error then exit(3)
-                    println("after")
-                  }
+                  with exits
+                  val error = True
+                  println("before")
+                  if error then exit(3)
+                  println("after")
                 EOF
 
                 koka --include=$util/share/koka/${pkgs.koka.version} -e main.kk
